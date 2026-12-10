@@ -6,9 +6,11 @@ import org.pokubuy.gateway.infrastructure.exceptions.GrpcClientException;
 import org.pokubuy.gateway.infrastructure.exceptions.HttpWebClientException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
@@ -67,14 +69,22 @@ public class GlobalExceptionHandler {
         if (ex.getDetail() != null) {
             message = ex.getDetail();
         } else {
-            message = "Internal server error";
-            log.error("Unknown error", ex);
+            var status = HttpStatus.resolve(code.value());
+            message = status == null ? "Backend request failed" : status.getReasonPhrase();
+            if (code.is5xxServerError()) {
+                log.error("Unknown error", ex);
+            }
         }
         return Mono.just(ResponseEntity.status(code).body(new ErrorResponse(
             ex.getServiceName(),
             message,
             Instant.now()
         )));
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public Mono<ResponseEntity<ErrorResponse>> handleResponseStatusException(ResponseStatusException ex) {
+        return monoFromErrorResponse(ex.getStatusCode(), new ErrorResponse(serviceName, ex.getReason(), Instant.now()));
     }
 
     @ExceptionHandler(Exception.class)
@@ -88,7 +98,7 @@ public class GlobalExceptionHandler {
     }
 
     private Mono<ResponseEntity<ErrorResponse>> monoFromErrorResponse(
-        HttpStatus status,
+        HttpStatusCode status,
         ErrorResponse errorResponse
     ) {
         return Mono.just(ResponseEntity.status(status).body(errorResponse));

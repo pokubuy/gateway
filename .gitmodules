@@ -1,3 +1,6 @@
 [submodule "user-service"]
 	path = user-service
 	url = https://github.com/pokubuy/user-service
+[submodule "backend"]
+	path = backend
+	url = https://github.com/pokubuy/backend

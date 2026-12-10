@@ -1,7 +1,6 @@
 services:
   postgres:
     image: postgres:latest
-    container_name: postgres
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: postgres
@@ -26,7 +25,6 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:latest
-    container_name: keycloak
     command: start-dev
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: root
@@ -45,10 +43,18 @@ services:
     networks:
       - keycloak-net
     healthcheck:
-      test: [ "CMD-SHELL", "curl --head -fsS http://localhost:9000/health/ready | echo $?" ]
+      test:
+        - CMD
+        - bash
+        - -ec
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000;
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3;
+          read -r status <&3;
+          [[ "$$status" == *' 200 '* ]]
       interval: 5s
       timeout: 3s
-      retries: 3
+      retries: 30
     depends_on:
       postgres:
         condition: service_healthy
@@ -89,10 +95,11 @@ services:
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_LISTENERS: PLAINTEXT://:9092,INTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,INTERNAL://kafka:29092
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,PLAINTEXT:PLAINTEXT
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
@@ -102,6 +109,11 @@ services:
       - kafka-data:/var/lib/kafka/
     networks:
       - application-net
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:29092", "--list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   redis:
     image: redis:7-alpine
@@ -127,7 +139,7 @@ services:
     ports:
       - "9091:9090"
     volumes:
-      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
     networks:
       - application-net
@@ -141,8 +153,12 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: -local-grafana-admin
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
-      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./backend/infra/grafana/provisioning/datasources/prometheus.yaml:/etc/grafana/provisioning/datasources/prometheus.yaml:ro
+      - ./backend/infra/grafana/provisioning/dashboards/pokubuy.yaml:/etc/grafana/provisioning/dashboards/pokubuy.yaml:ro
+      - ./monitoring/grafana/smtp-datasource.yaml:/etc/grafana/provisioning/datasources/smtp.yaml:ro
+      - ./monitoring/grafana/smtp-dashboard.yaml:/etc/grafana/provisioning/dashboards/smtp.yaml:ro
+      - ./backend/infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ${SMTP_SERVICE_CONTEXT:-../smtp-service}/monitoring/grafana/dashboards:/var/lib/grafana/smtp-dashboards:ro
       - grafana-data:/var/lib/grafana
     depends_on:
       - prometheus
@@ -161,18 +177,35 @@ services:
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      SMTP_HOST: mailpit
-      SMTP_PORT: 1025
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      USER_SERVICE_GRPC_TARGET: user-service:9090
+      SMTP_HOST: smtp-service
+      SMTP_PORT: 2525
+      SMTP_AUTH: "true"
+      SMTP_USERNAME: backend
+      SMTP_PASSWORD: ${SMTP_RELAY_PASSWORD:-pokubuy-local-relay}
+      MAIL_FROM: ${SMTP_RELAY_FROM:-notifications@pokubuy.test}
     networks:
       - application-net
+      - keycloak-net
     ports:
-      - "8082:8080"
-      - "8083:8081"
+      - "127.0.0.1:8082:8080"
+      - "127.0.0.1:8083:8081"
     depends_on:
       - postgres
       - kafka
       - redis
+      - smtp-service
+
+  smtp-service:
+    extends:
+      file: docker-compose.smtp.yaml
+      service: smtp-service
+
+  notification-topics:
+    extends:
+      file: docker-compose.smtp.yaml
+      service: notification-topics
 
   gateway:
     container_name: pokubuy-gateway

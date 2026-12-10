@@ -49,6 +49,27 @@ public final class ClientOrderServiceWebClient {
             .onErrorMap(this::mapException);
     }
 
+    public Mono<OrderResponse> get(UUID clientId, UUID orderId) {
+        return webClient.get().uri(baseUrl + "/{orderId}", clientId, orderId)
+            .retrieve()
+            .bodyToMono(OrderResponse.class)
+            .onErrorMap(this::mapException);
+    }
+
+    public Mono<OrderResponse> cancel(UUID clientId, UUID orderId) {
+        return webClient.post().uri(baseUrl + "/{orderId}/cancel", clientId, orderId)
+            .retrieve()
+            .bodyToMono(OrderResponse.class)
+            .onErrorMap(this::mapException);
+    }
+
+    public Mono<OrderResponse> dispute(UUID clientId, UUID orderId) {
+        return webClient.post().uri(baseUrl + "/{orderId}/dispute", clientId, orderId)
+            .retrieve()
+            .bodyToMono(OrderResponse.class)
+            .onErrorMap(this::mapException);
+    }
+
     public Mono<OrderResponse> confirm(UUID clientId, UUID orderId) {
         return webClient.post().uri(baseUrl + "/{orderId}/confirm", clientId, orderId)
             .retrieve()

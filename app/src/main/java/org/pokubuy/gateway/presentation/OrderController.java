@@ -43,6 +43,26 @@ public class OrderController {
         return clientWebClient.pay(extractUserId(jwt), orderId);
     }
 
+    @GetMapping("/{orderId}")
+    public Mono<OrderResponse> get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID orderId) {
+        return clientWebClient.get(extractUserId(jwt), orderId);
+    }
+
+    @PostMapping("/{orderId}/cancel")
+    public Mono<OrderResponse> cancel(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID orderId) {
+        return clientWebClient.cancel(extractUserId(jwt), orderId);
+    }
+
+    @PostMapping("/{orderId}/dispute")
+    public Mono<OrderResponse> dispute(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID orderId) {
+        return clientWebClient.dispute(extractUserId(jwt), orderId);
+    }
+
+    @PostMapping("/{orderId}/seller/dispute")
+    public Mono<OrderResponse> sellerDispute(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID orderId) {
+        return sellerWebClient.dispute(extractUserId(jwt), orderId);
+    }
+
     @PostMapping("/{orderId}/confirm")
     public Mono<OrderResponse> confirm(
         @AuthenticationPrincipal Jwt jwt,

@@ -1,10 +1,8 @@
 package org.pokubuy.gateway.infrastructure.exceptions;
 
-import org.springframework.http.HttpStatusCode;
-
 public record BackendErrorResponse(
     String detail,
-    HttpStatusCode status,
+    int status,
     String title,
     String type
 ) {}

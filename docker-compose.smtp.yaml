@@ -1,0 +1,39 @@
+services:
+  smtp-service:
+    build:
+      context: ${SMTP_SERVICE_CONTEXT:-../smtp-service}
+    environment:
+      SPRING_PROFILES_ACTIVE: int,backend-relay
+      DATABASE_URL: jdbc:postgresql://postgres:5432/postgres?currentSchema=smtp_notifications
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: postgres
+      SPRING_FLYWAY_DEFAULT_SCHEMA: smtp_notifications
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SMTP_HOST: mailpit
+      SMTP_FROM: ${SMTP_RELAY_FROM:-notifications@pokubuy.test}
+      SMTP_RELAY_FROM: ${SMTP_RELAY_FROM:-notifications@pokubuy.test}
+      SMTP_RELAY_PASSWORD: ${SMTP_RELAY_PASSWORD:-pokubuy-local-relay}
+      SMTP_RELAY_SOURCE: ${SMTP_RELAY_SOURCE:-pokubuy-backend}
+    networks:
+      - application-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      notification-topics:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+
+  notification-topics:
+    image: apache/kafka:3.7.1
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - >-
+        for topic in notifications.email.v1 notifications.email.v1.DLT; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1 || exit 1;
+        done
+    networks:
+      - application-net
+    depends_on:
+      kafka:
+        condition: service_healthy

@@ -41,6 +41,14 @@ public final class SellerOrderServiceWebClient {
             .onErrorMap(this::mapException);
     }
 
+    public Mono<OrderResponse> dispute(UUID sellerId, UUID orderId) {
+        return webClient.post()
+            .uri(baseUrl + "/{orderId}/dispute", sellerId, orderId)
+            .retrieve()
+            .bodyToMono(OrderResponse.class)
+            .onErrorMap(this::mapException);
+    }
+
     public Mono<OrderResponse> complete(UUID sellerId, UUID orderId) {
         return webClient.post()
             .uri(baseUrl + "/{orderId}/complete", sellerId, orderId)

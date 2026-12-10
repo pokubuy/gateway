@@ -10,7 +10,7 @@ COPY gradle/ ./gradle/
 COPY settings.gradle.kts ./
 COPY gradle.properties ./
 
-RUN ./gradlew :app:bootJar --no-daemon
+RUN sh ./gradlew :app:bootJar --no-daemon
 
 FROM eclipse-temurin:25-jre-alpine
 WORKDIR app

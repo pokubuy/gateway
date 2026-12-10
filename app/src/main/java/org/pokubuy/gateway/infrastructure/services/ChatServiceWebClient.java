@@ -8,6 +8,7 @@ import org.pokubuy.gateway.infrastructure.services.dto.chat.*;
 import org.pokubuy.gateway.infrastructure.services.utils.HttpWebClientUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -47,6 +48,7 @@ public final class ChatServiceWebClient {
 
     public Flux<ChatTicket> tickets(UUID actorId, int limit, int offset) {
         URI uri = UriComponentsBuilder.fromUriString(baseUrl)
+            .pathSegment("support", "tickets")
             .queryParam("limit", limit)
             .queryParam("offset", offset)
             .build()
@@ -63,7 +65,7 @@ public final class ChatServiceWebClient {
 
     public Mono<ChatTicket> ticket(UUID actorId, UUID id) {
         return webClient.get()
-            .uri(baseUrl + "/{id}", id)
+            .uri(baseUrl + "/support/tickets/{id}", id)
             .header(ChatActor.HEADER, actorId.toString())
             .retrieve()
             .bodyToMono(ChatTicket.class)
@@ -141,6 +143,7 @@ public final class ChatServiceWebClient {
         return webClient.get()
             .uri(uri)
             .header(ChatActor.HEADER, actorId.toString())
+            .accept(MediaType.TEXT_EVENT_STREAM)
             .headers(headers -> {
                 if (lastEventId != null) {
                     headers.set("Last-Event-ID", lastEventId.toString());

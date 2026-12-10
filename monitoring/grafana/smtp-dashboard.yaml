@@ -1,0 +1,9 @@
+apiVersion: 1
+
+providers:
+  - name: SMTP notifications
+    folder: Pokubuy
+    type: file
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/smtp-dashboards
