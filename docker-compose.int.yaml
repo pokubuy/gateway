@@ -110,7 +110,7 @@ services:
     networks:
       - application-net
     healthcheck:
-      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:29092", "--list"]
+      test: [ "CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:29092", "--list" ]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -158,12 +158,22 @@ services:
       - ./monitoring/grafana/smtp-datasource.yaml:/etc/grafana/provisioning/datasources/smtp.yaml:ro
       - ./monitoring/grafana/smtp-dashboard.yaml:/etc/grafana/provisioning/dashboards/smtp.yaml:ro
       - ./backend/infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
-      - ${SMTP_SERVICE_CONTEXT:-../smtp-service}/monitoring/grafana/dashboards:/var/lib/grafana/smtp-dashboards:ro
+      - ./smtp-service/monitoring/grafana/dashboards:/var/lib/grafana/smtp-dashboards:ro
       - grafana-data:/var/lib/grafana
     depends_on:
       - prometheus
     networks:
       - application-net
+
+  smtp-service:
+    extends:
+      file: docker-compose.smtp.yaml
+      service: smtp-service
+
+  notification-topics:
+    extends:
+      file: docker-compose.smtp.yaml
+      service: notification-topics
 
   backend:
     container_name: pokubuy-backend
@@ -196,16 +206,6 @@ services:
       - kafka
       - redis
       - smtp-service
-
-  smtp-service:
-    extends:
-      file: docker-compose.smtp.yaml
-      service: smtp-service
-
-  notification-topics:
-    extends:
-      file: docker-compose.smtp.yaml
-      service: notification-topics
 
   gateway:
     container_name: pokubuy-gateway

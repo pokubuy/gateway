@@ -4,3 +4,6 @@
 [submodule "backend"]
 	path = backend
 	url = https://github.com/pokubuy/backend
+[submodule "smtp-service"]
+	path = smtp-service
+	url = https://github.com/pokubuy/smtp-service
